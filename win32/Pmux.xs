@@ -322,6 +322,9 @@ _spawn(command,cwd,columns,rows)
         dir=wide(aTHX_ cwd,(int)strlen(cwd),&unused);
         operation="CreateProcessW";
         si.info.cb=sizeof si;
+        /* The new process must get the pseudoconsole's standard handles
+           even when the parent was launched with redirected output. */
+        si.info.dwFlags=STARTF_USESTDHANDLES;
         if (!CreateProcessW(NULL,cmd,NULL,NULL,FALSE,PMUX_EXTENDED_STARTUP,NULL,dir,&si.info,&pi))
             goto fail;
         pane->process=pi.hProcess;
