@@ -32,16 +32,24 @@ sub client {
     my (@args)=@_;
     return App::Pmux::Unix->spawn({'default-terminal'=>'xterm-256color'},80,24,$root,@pmux,@args);
 }
+sub drain_screen {
+    my ($child,$duration)=@_;
+    my $until=time()+$duration;
+    my $select=IO::Select->new($child->{fh});
+    while (time()<$until) {
+        my $remaining=$until-time();
+        my ($fh)=$select->can_read($remaining>0?$remaining:0);
+        last unless $fh;
+        my $n=sysread($fh,my $bytes,65536);
+        last unless $n;
+        $child->{screen}.=$bytes;
+    }
+}
 sub observe {
     my ($child,$pattern)=@_;
     my $end=time()+8;
-    my $select=IO::Select->new($child->{fh});
     while (time()<$end) {
-        for my $fh ($select->can_read(.05)) {
-            my $n=sysread($fh,my $bytes,65536);
-            last unless $n;
-            $child->{screen}.=$bytes;
-        }
+        drain_screen($child,.06);
         return 1 if $child->{screen} && $child->{screen}=~$pattern;
     }
     diag 'Tail of screen: '.substr($child->{screen} || '',-450);
@@ -49,16 +57,23 @@ sub observe {
 }
 sub send_keys {
     my ($child,$keys)=@_;
+    drain_screen($child,.04);
     my $n=syswrite($child->{fh},$keys);
     die "Failed to write test keys: $!" unless defined($n) && $n==length($keys);
+    drain_screen($child,.16);
 }
 sub await_exit {
     my ($child)=@_;
     my $end=time()+5;
     while (time()<$end) {
+        drain_screen($child,.04);
         my $exited=waitpid($child->{pid},WNOHANG);
-        if ($exited==$child->{pid}) { close $child->{fh}; return $?==0 }
-        sleep .03;
+        if ($exited==$child->{pid}) {
+            my $status=$?;
+            close $child->{fh};
+            return $status==0;
+        }
+        sleep .015;
     }
     App::Pmux::Unix->stop($child);
     return 0;
@@ -85,7 +100,7 @@ my $ready=0;
 for (1..30) {
     my $panes=cli('list-panes','-F','#{pane_id}');
     if ($panes eq "%0\n%1\n%2\n") { $ready=1; last }
-    sleep .04;
+    drain_screen($original,.04);
 }
 ok($ready,'both prefix splits create a nested layout');
 send_keys($original,"\x02Tbuild log\r");
@@ -102,7 +117,7 @@ my $output='';
 for (1..50) {
     $output=cli('capture-pane','-p','-S','-','-t','work:0.2');
     last if $output =~ /build-line-1200/;
-    sleep .1;
+    drain_screen($original,.1);
 }
 like($output,qr/build-line-1200/,'capture includes newest output from target pane');
 like($output,qr/build-line-0500/,'capture includes output above the visible screen');
@@ -121,7 +136,7 @@ my $selection='';
 for (1..25) {
     $selection=cli('show-buffer');
     last if $selection ne $output;
-    sleep .04;
+    drain_screen($original,.04);
 }
 like($selection,qr/build-line-/, 'mouse drag copies output above the pane');
 unlike($selection,qr/PMUX-SHELL/, 'crossing the divider keeps the copy in one pane');
@@ -149,8 +164,8 @@ SKIP: {
         close $file;
     } else { fail('Pvim saves the expected bytes') }
 
-    send_keys($original,"printf 'PIPE-INPUT\\n' | '$path' -\r");
     $original->{screen}='';
+    send_keys($original,"printf 'PIPE-INPUT\\n' | '$path' -\r");
     ok(observe($original,qr/\bPIPE-INPUT\b/),'Pvim reads a shell pipeline in a pane');
     send_keys($original,"A edited\e");
     ok(observe($original,qr/PIPE-INPUT edited/),'interactive keyboard survives stdin import');
@@ -163,8 +178,8 @@ SKIP: {
         is(<$import>,"PIPE-INPUT edited\n",'fg resumes the edited, piped buffer');
         close $import;
     } else { fail('fg resumes the edited, piped buffer') }
-    send_keys($original,"printf 'SHELL-IS-USABLE\\n'\r");
     $original->{screen}='';
+    send_keys($original,"printf 'SHELL-IS-USABLE\\n'\r");
     ok(observe($original,qr/SHELL-IS-USABLE/),'pane shell remains usable after Pvim quits');
 }
 my $pid=cli('display-message','-p','-t','work:0.2','#{pane_pid}');
