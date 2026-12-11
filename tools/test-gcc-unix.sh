@@ -9,14 +9,15 @@ compiler=$1
 perl_version=5.42.0
 
 fetch() {
-    if command -v fetch >/dev/null 2>&1; then fetch -o "$2" "$1"
-    else ftp -o "$2" "$1"
-    fi
+    curl -fL --retry 3 --max-time 100 "$1" -o "$2"
 }
 
+echo "Building Perl $perl_version with $compiler on $(uname -srm)"
+"$compiler" -dumpfullversion
 cd "$work"
 fetch "https://www.cpan.org/src/5.0/perl-$perl_version.tar.gz" perl.tar.gz
 tar xzf perl.tar.gz
+echo "Source extracted"
 cd "perl-$perl_version"
 sh Configure -des -Dprefix="$work/perl" -Dcc="$compiler" -Dld="$compiler"
 make -j2

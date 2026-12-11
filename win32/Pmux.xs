@@ -112,10 +112,22 @@ static int connected(HANDLE handle) {
     return 0;
 }
 
+static DWORD WINAPI close_pseudoconsole(LPVOID console) {
+    close_console((HANDLE)console);
+    return 0;
+}
+
 static void destroy_pane(pmux_pane *pane) {
+    HANDLE worker;
     if (pane->input && pane->input!=INVALID_HANDLE_VALUE) CloseHandle(pane->input);
     if (pane->output && pane->output!=INVALID_HANDLE_VALUE) CloseHandle(pane->output);
-    if (pane->console) close_console(pane->console);
+    if (pane->console) {
+        /* Before Windows 11 24H2 ClosePseudoConsole can wait for the
+           console client. Keep that wait away from the session loop. */
+        worker=CreateThread(NULL,0,close_pseudoconsole,pane->console,0,NULL);
+        if (worker) CloseHandle(worker);
+        else close_console(pane->console);
+    }
     if (pane->process) CloseHandle(pane->process);
 }
 

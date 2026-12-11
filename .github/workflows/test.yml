@@ -80,7 +80,7 @@ jobs:
           Expand-Archive $zip $root
           $paths = "$root\perl\bin;$root\c\bin;$root\perl\site\bin;$env:Path"
           "Path=$paths" >> $env:GITHUB_ENV
-      - name: Build and test the real ConPTY backend
+      - name: Build the native ConPTY backend
         shell: pwsh
         run: |
           perl -V:version -V:archname -V:cc -V:gccversion
@@ -90,11 +90,21 @@ jobs:
           $make = perl -MConfig -e 'print $Config{make}'
           & $make
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test ConPTY session lifecycle
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          prove -b -v t/01-screen.t t/02-config.t t/04-win-session.t
+          exit $LASTEXITCODE
+      - name: Test Pvim in Windows pane shells
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
           $pvim = Join-Path $env:RUNNER_TEMP pvim
           curl.exe -fL --retry 3 https://raw.githubusercontent.com/oodler577/p5-App-Pvim/f66c743fd13abb30895da620c2ccdac3549e9611/pvim -o $pvim
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PMUX_TEST_PVIM = $pvim
-          & $make test
+          prove -b -v t/05-win-pvim.t
           exit $LASTEXITCODE
 
   openbsd:
@@ -105,7 +115,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: vmactions/openbsd-vm@v1
         with:
-          prepare: pkg_add -I gcc
+          prepare: pkg_add -I gcc curl
           run: sh tools/test-gcc-unix.sh /usr/local/bin/egcc
 
   freebsd:
@@ -116,5 +126,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: vmactions/freebsd-vm@v1
         with:
-          prepare: pkg install -y gcc14
+          prepare: pkg install -y gcc14 curl
           run: sh tools/test-gcc-unix.sh /usr/local/bin/gcc14
