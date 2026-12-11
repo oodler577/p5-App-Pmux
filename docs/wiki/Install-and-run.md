@@ -1,6 +1,6 @@
 # Install and run
 
-Use the same Perl to configure, test, install and launch pmux. Download the development source tarball from the `App-Pmux-source` artifact on the [verification run](https://github.com/oodler577/p5-App-Pmux/actions/runs/48845316297), or clone the repository and build from its top-level directory.
+Use the same Perl to configure, test, install and launch pmux. Download the development source tarball from the `App-Pmux-source` artifact on the [verification run](https://github.com/oodler577/p5-App-Pmux/actions/runs/48847641152), or clone the repository and build from its top-level directory.
 
 ```text
 perl -V:version -V:archname -V:cc -V:gccversion -V:make

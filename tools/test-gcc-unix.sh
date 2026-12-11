@@ -38,6 +38,12 @@ cd "$work"
 fetch https://raw.githubusercontent.com/oodler577/p5-App-Pvim/f66c743fd13abb30895da620c2ccdac3549e9611/pvim pvim
 chmod +x pvim
 cd "$checkout"
+echo "Testing App::Pmux on $(uname -srm)"
 perl Makefile.PL
 make
-PMUX_TEST_PVIM="$work/pvim" make test
+export PMUX_TEST_PVIM="$work/pvim"
+if command -v timeout >/dev/null 2>&1; then
+    timeout -k 10s 120s prove -bv t
+else
+    prove -bv t
+fi
