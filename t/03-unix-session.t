@@ -165,8 +165,8 @@ SKIP: {
     } else { fail('Pvim saves the expected bytes') }
 
     $original->{screen}='';
-    send_keys($original,"printf 'PIPE-INPUT\\n' | '$path' -\r");
-    ok(observe($original,qr/\bPIPE-INPUT\b/),'Pvim reads a shell pipeline in a pane');
+    send_keys($original,"printf 'PIPE\\055INPUT\\n' | '$path' -\r");
+    ok(observe($original,qr/PIPE-INPUT/),'Pvim reads a shell pipeline in a pane');
     send_keys($original,"A edited\e");
     ok(observe($original,qr/PIPE-INPUT edited/),'interactive keyboard survives stdin import');
     send_keys($original,"\x1a");
