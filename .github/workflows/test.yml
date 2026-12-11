@@ -1,0 +1,114 @@
+name: App::Pmux verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-5-10:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.10.1'
+      - run: prove -l t/01-screen.t t/02-config.t
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the PTY dependency with the compiler recorded by Perl
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y gcc-13 make
+          perl -V:version -V:cc -V:gccversion
+          compiler="$(perl -MConfig -e 'print $Config{cc}')"
+          expected="$(perl -MConfig -e 'print $Config{gccversion}')"
+          if [ "$("$compiler" -dumpfullversion)" != "$expected" ]; then
+            mkdir -p "$RUNNER_TEMP/pmux-toolchain"
+            ln -s "$(command -v gcc-13)" "$RUNNER_TEMP/pmux-toolchain/$compiler"
+            export PATH="$RUNNER_TEMP/pmux-toolchain:$PATH"
+          fi
+          test "$("$compiler" -dumpfullversion)" = "$expected"
+          echo "PATH=$PATH" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/pmux-test"
+          cd "$RUNNER_TEMP/pmux-test"
+          curl -fL --retry 3 https://cpan.metacpan.org/authors/id/T/TO/TODDR/IO-Tty-1.31.tar.gz -o IO-Tty.tar.gz
+          tar xzf IO-Tty.tar.gz
+          cd IO-Tty-1.31
+          perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/pmux-deps"
+          make -s
+          make -s test
+          make -s install
+          echo "PERL5LIB=$RUNNER_TEMP/pmux-deps/lib/perl5" >> "$GITHUB_ENV"
+      - name: Edit with the pinned App::Pvim under real PTYs
+        run: |
+          curl -fL --retry 3 https://raw.githubusercontent.com/oodler577/p5-App-Pvim/f66c743fd13abb30895da620c2ccdac3549e9611/pvim -o "$RUNNER_TEMP/pvim"
+          chmod +x "$RUNNER_TEMP/pvim"
+          perl Makefile.PL
+          make
+          PMUX_TEST_PVIM="$RUNNER_TEMP/pvim" make test
+          make dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: App-Pmux-source
+          path: App-Pmux-*.tar.gz
+          if-no-files-found: error
+
+  strawberry:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get stock Strawberry Perl Portable 5.42.3.1 x64
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP strawberry.zip
+          $root = Join-Path $env:RUNNER_TEMP strawberry
+          curl.exe -fL --retry 3 'https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54231_64bit/strawberry-perl-5.42.3.1-64bit-portable.zip' -o $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '6a081a811781c30aca51dbc036afd93092af91e3297901f02c17043795a10690') { throw 'Strawberry Perl SHA-256 mismatch' }
+          Expand-Archive $zip $root
+          $paths = "$root\perl\bin;$root\c\bin;$root\perl\site\bin;$env:Path"
+          "Path=$paths" >> $env:GITHUB_ENV
+      - name: Build and test the real ConPTY backend
+        shell: pwsh
+        run: |
+          perl -V:version -V:archname -V:cc -V:gccversion
+          gcc -dumpfullversion
+          perl Makefile.PL
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $make = perl -MConfig -e 'print $Config{make}'
+          & $make
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $make test
+          exit $LASTEXITCODE
+
+  openbsd:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/openbsd-vm@v1
+        with:
+          prepare: pkg_add -I gcc
+          run: sh tools/test-gcc-unix.sh /usr/local/bin/egcc
+
+  freebsd:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          prepare: pkg install -y gcc14
+          run: sh tools/test-gcc-unix.sh /usr/local/bin/gcc14

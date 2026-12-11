@@ -1,0 +1,6 @@
+0.01_01
+     - added named sessions, windows, basic nested pane splits and detach/attach
+     - added pane titles, tmux-style configuration and the pipe and hyphen
+       default split keys
+     - added pane-local history, capture-pane, copy mode and mouse selection
+     - added a Unix PTY backend and a native Windows ConPTY backend

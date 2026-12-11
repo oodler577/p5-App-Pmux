@@ -1,0 +1,23 @@
+use 5.010;
+use strict;
+use warnings;
+use Test::More;
+use File::Spec;
+use Time::HiRes qw(time sleep);
+plan skip_all=>'native Windows ConPTY integration' unless $^O eq 'MSWin32';
+require App::Pmux;
+require App::Pmux::Win;
+local $ENV{PMUX_SOCKET_NAME}='test-'.$$.'-'.int(rand(1000000));
+my $name='App::Pmux::Win';
+my $finished;
+END { App::Pmux->run('kill-server') if !$finished && $^O eq 'MSWin32' && $name }
+is(App::Pmux->run('new-session','-d','-s','win'),0,'start real Windows shell in ConPTY');
+is(App::Pmux->run('split-window','-h','-t','win:0.0'),0,'start second ConPTY');
+is(App::Pmux->run('split-window','-v','-t','win:0.1'),0,'start nested ConPTY');
+my $socket=$name->connect_or_start($name->endpoint,undef,0);
+ok($socket,'same-user named pipe is available');
+$name->close_handle($socket) if $socket;
+is(App::Pmux->run('select-pane','-t','win:0.2','-T','native console'),0,'name a pane');
+is(App::Pmux->run('kill-session','-t','win'),0,'close all processes without blocking');
+$finished=1;
+done_testing;
