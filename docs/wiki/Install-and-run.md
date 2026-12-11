@@ -1,6 +1,6 @@
 # Install and run
 
-Use the same Perl to configure, test, install and launch pmux.
+Use the same Perl to configure, test, install and launch pmux. Download the development source tarball from the `App-Pmux-source` artifact on the [verification run](https://github.com/oodler577/p5-App-Pmux/actions/runs/48845316297), or clone the repository and build from its top-level directory.
 
 ```text
 perl -V:version -V:archname -V:cc -V:gccversion -V:make
@@ -9,6 +9,8 @@ make
 make test
 make install
 ```
+
+For a user-local install, pass `INSTALL_BASE` pointing to a writable directory when running `Makefile.PL`. Add that directory’s `bin` to PATH and its `lib/perl5` to PERL5LIB.
 
 On Windows substitute the make program printed by the above command.
 Start from the target Strawberry Perl's own portable shell to get its

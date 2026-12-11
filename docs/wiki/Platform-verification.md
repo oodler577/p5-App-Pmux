@@ -9,10 +9,12 @@ separate GCC-built Perl for this project build policy.
 
 | Target | Development status |
 | --- | --- |
-| Linux x64 | 38 checks passed on Linux x64, Perl 5.38.2 and GCC 13.3.0, including a real Pvim edit and detach/reattach. |
-| Strawberry Perl x64 | Native ConPTY code and automated Windows Server checks. Windows 10/11 desktop keyboard, mouse and clipboard verification is pending. |
+| Linux x64 | 44 checks passed with Perl 5.38.2 and GCC 13.3.0. Includes real Pvim editing, detach and reattach, a pipeline into Pvim and Ctrl-Z followed by `fg`. The Perl 5.10.1 job also passed the command startup and core parser checks. |
+| Strawberry Perl x64 | 34 checks passed on Windows Server 2022 with stock Strawberry Perl 5.42.3.1 x64 and its GCC 13.2.0. The native console test launched unmodified Pvim from a pane shell, typed into it, detached, reattached and saved the expected file. Windows 10/11 desktop mouse wheel, drag selection and system clipboard checks remain pending. |
 | OpenBSD / FreeBSD | Targeted by the IO::Pty backend. Native App::Pmux tests are pending. |
 | macOS | Targeted by the IO::Pty backend. Native App::Pmux tests are pending. |
+
+The [verification run](https://github.com/oodler577/p5-App-Pmux/actions/runs/48845316297) includes the compiler records, test logs, and source distribution.
 
 For a desktop verification, start from CMD, open Pvim in the left pane,
 split twice, and generate numbered lines on the right. Leave unsaved
