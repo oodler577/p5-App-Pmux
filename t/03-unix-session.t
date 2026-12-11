@@ -128,7 +128,7 @@ unlike($selection,qr/PMUX-SHELL/, 'crossing the divider keeps the copy in one pa
 
 
 SKIP: {
-    skip 'Set PMUX_TEST_PVIM to a pinned Pvim executable for editor integration',5 unless $ENV{PMUX_TEST_PVIM};
+    skip 'Set PMUX_TEST_PVIM to a pinned Pvim executable for editor integration',10 unless $ENV{PMUX_TEST_PVIM};
     sleep .2;
     cli('select-pane','-t','work:0.0');
     my $path=$ENV{PMUX_TEST_PVIM};
@@ -148,6 +148,24 @@ SKIP: {
         is(<$file>,"unsaved across detach\n",'Pvim saves the expected bytes');
         close $file;
     } else { fail('Pvim saves the expected bytes') }
+
+    send_keys($original,"printf 'PIPE-INPUT\\n' | '$path' -\r");
+    $original->{screen}='';
+    ok(observe($original,qr/\bPIPE-INPUT\b/),'Pvim reads a shell pipeline in a pane');
+    send_keys($original,"A edited\e");
+    ok(observe($original,qr/PIPE-INPUT edited/),'interactive keyboard survives stdin import');
+    send_keys($original,"\x1a");
+    ok(observe($original,qr/stopped|suspended/i),'Ctrl-Z stops Pvim in the pane shell');
+    send_keys($original,"fg\r:w piped.txt\r:q\r");
+    $until=time()+4;
+    sleep .04 until -e "$root/piped.txt" || time()>$until;
+    if (open my $import,'<',"$root/piped.txt") {
+        is(<$import>,"PIPE-INPUT edited\n",'fg resumes the edited, piped buffer');
+        close $import;
+    } else { fail('fg resumes the edited, piped buffer') }
+    send_keys($original,"printf 'SHELL-IS-USABLE\\n'\r");
+    $original->{screen}='';
+    ok(observe($original,qr/SHELL-IS-USABLE/),'pane shell remains usable after Pvim quits');
 }
 my $pid=cli('display-message','-p','-t','work:0.2','#{pane_pid}');
 send_keys($original,"\x02d");

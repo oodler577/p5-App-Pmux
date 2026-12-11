@@ -193,8 +193,14 @@ sub run {
         binmode STDIN;
         binmode STDOUT;
         local $SIG{PIPE}='IGNORE';
-        return _client($backend,$socket,[$attach ? @args : ('-delegate', @args)],
-            [$attach ? $backend->size : (80,24)],$attach);
+        my $result=eval {
+            _client($backend,$socket,[$attach ? @args : ('-delegate', @args)],
+                [$attach ? $backend->size : (80,24)],$attach);
+        };
+        my $error=$@;
+        $backend->close_handle($socket);
+        die $error if $error;
+        return $result;
     };
     if (!defined $code) { print STDERR $@; return 1 }
     return $code;

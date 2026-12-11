@@ -71,11 +71,11 @@ sub wait_io {
     my (undef,$read,$write,$timeout)=@_;
     my $until=time()+$timeout;
     my @ready;
-    do {
+    while (1) {
         @ready=grep { _readable($_) } @$read;
         last if @ready || @$write || time()>=$until;
         sleep .012;
-    } while (1);
+    }
     sleep .002 if !@ready && @$write;
     return (\@ready, $write);
 }

@@ -38,7 +38,24 @@ sub commands {
     die "Unterminated quote or group at line $line\n" if $quote || $depth;
     push @words,$word if $active;
     push @out,[$start,\@words] if @words;
-    return @out;
+    # Format conditionals are outside this subset. Skip all branches and
+    # preserve the source line numbers of commands after the matching endif.
+    my @independent;
+    my $conditional=0;
+    for my $entry (@out) {
+        my ($line,$args)=@$entry;
+        my $name=$args->[0];
+        if ($name eq '%if') { $conditional++; next }
+        if ($name eq '%endif') {
+            die "Unexpected %endif at line $line\n" unless $conditional;
+            $conditional--; next;
+        }
+        next if $conditional;
+        die "Unexpected $name at line $line\n" if $name eq '%else' || $name eq '%elif';
+        push @independent,$entry;
+    }
+    die "Unterminated %if at line $line\n" if $conditional;
+    return @independent;
 }
 sub expand_home {
     my ($path,$home)=@_;

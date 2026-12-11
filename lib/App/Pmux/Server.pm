@@ -703,7 +703,6 @@ sub _input {
         }
         if ($c->{prefix}) {
             delete $c->{prefix};
-            if ($key eq $s->{options}{prefix}) { $key='C-b' }
             my $binding=$s->{bindings}{$key};
             $s->_ui_command($c,@$binding) if $binding;
             next;

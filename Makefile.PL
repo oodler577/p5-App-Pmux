@@ -21,6 +21,7 @@ WriteMakefile(
     NAME => 'App::Pmux',
     VERSION_FROM => 'lib/App/Pmux.pm',
     LICENSE => 'perl',
+    META_MERGE => { dynamic_config => 1 },
     EXE_FILES => ['script/pmux'],
     PREREQ_PM => $^O eq 'MSWin32' ? {} : { 'IO::Pty' => '1.31' },
     %native,
