@@ -21,5 +21,6 @@ t/01-screen.t
 t/02-config.t
 t/03-unix-session.t
 t/04-win-session.t
+t/05-win-pvim.t
 tools/test-gcc-unix.sh
 win32/Pmux.xs

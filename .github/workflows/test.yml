@@ -16,7 +16,9 @@ jobs:
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: '5.10.1'
-      - run: prove -l t/01-screen.t t/02-config.t
+      - run: |
+          perl -Ilib script/pmux -V
+          prove -l t/01-screen.t t/02-config.t
 
   linux:
     runs-on: ubuntu-24.04
@@ -88,6 +90,10 @@ jobs:
           $make = perl -MConfig -e 'print $Config{make}'
           & $make
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $pvim = Join-Path $env:RUNNER_TEMP pvim
+          curl.exe -fL --retry 3 https://raw.githubusercontent.com/oodler577/p5-App-Pvim/f66c743fd13abb30895da620c2ccdac3549e9611/pvim -o $pvim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PMUX_TEST_PVIM = $pvim
           & $make test
           exit $LASTEXITCODE
 

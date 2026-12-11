@@ -90,6 +90,14 @@ sub connect_or_start {
     my ($class,$endpoint,$config,$start)=@_;
     my $handle=_connect($endpoint);
     return {h=>$handle} if $handle;
+    # A client can arrive just as the previous connection is being accepted.
+    # The listener replaces that pipe instance after accepting it.
+    my $retry_until=time()+.35;
+    while (time()<$retry_until) {
+        sleep .015;
+        $handle=_connect($endpoint);
+        return {h=>$handle} if $handle;
+    }
     return unless $start;
     my @include=grep { !ref($_) && $_ ne '.' } @INC;
     my @cmd=($^X,map { ('-I',$_) } @include);
